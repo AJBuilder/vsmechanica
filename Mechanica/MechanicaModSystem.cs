@@ -1,176 +1,181 @@
 ﻿using HarmonyLib;
-using Mechanica.Systems;
 using ProtoBuf;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
-using System.Xml.Linq;
+using System.Runtime.CompilerServices;
+using System.Text;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
-using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
-using Vintagestory.GameContent;
 using Vintagestory.GameContent.Mechanics;
-using Vintagestory.ServerMods.NoObf;
+using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace Mechanica
 {
-    public class MechanicaSystemsMod : ModSystem, IRenderer
+
+    [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]
+    public class ExtraNetworkData
     {
-        ICoreClientAPI capi;
-        ICoreServerAPI sapi;
-        IClientNetworkChannel clientChannel;
-        IServerNetworkChannel serverChannel;
+        public float networkInertia;
+    }
 
-        public ICoreAPI Api;
+    [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]
+    public class MechNetworkWithExtrasPacket
+    {
+        public MechNetworkPacket baseData;
+        public ExtraNetworkData extraData;
+    }
 
+    public class MechanicaModSystem : ModSystem
+    {
+
+        ICoreAPI Api;
+        IClientNetworkChannel clientNwChannel;
+        IServerNetworkChannel serverNwChannel;
+        MechanicalPowerMod manager;
+        Harmony harmony;
+
+        static float defaultInertia = 0.02f;
+        static int steps = 3;
+
+        public ConditionalWeakTable<MechanicalNetwork, ExtraNetworkData> extraNetworkData;
+
+
+        public override void Start(ICoreAPI api)
+        {
+            base.Start(api);
+            this.Api = api;
+            extraNetworkData = new ConditionalWeakTable<MechanicalNetwork, ExtraNetworkData>();
+            manager = api.ModLoader.GetModSystem<MechanicalPowerMod>();
+
+            if (!Harmony.HasAnyPatches(Mod.Info.ModID))
+            {
+                harmony = new Harmony(Mod.Info.ModID);
+                harmony.PatchAll(); // Applies all harmony patches
+            }
+
+            if (api.Side is EnumAppSide.Client)
+            {
+                clientNwChannel =
+                    ((ICoreClientAPI)api).Network.RegisterChannel("vsmechnetworkextras")
+                    .RegisterMessageType(typeof(MechNetworkWithExtrasPacket))
+                    .SetMessageHandler<MechNetworkWithExtrasPacket>(OnExtrasPacket)
+                ;
+            }
+            else
+            {
+                serverNwChannel =
+                    ((ICoreServerAPI)api).Network.RegisterChannel("vsmechnetworkextras")
+                    .RegisterMessageType(typeof(MechNetworkWithExtrasPacket))
+                ;
+            }
+
+            api.RegisterBlockEntityBehaviorClass("MPFlywheel", typeof(BEBehaviorFlywheel));
+            api.RegisterBlockClass("BlockFlywheel", typeof(BlockFlywheel));
+        }
+
+        public void OnExtrasPacket(MechNetworkWithExtrasPacket packet)
+        {
+            MechanicalNetwork network = manager.GetOrCreateNetwork(packet.baseData.networkId);
+            var isNew = !extraNetworkData.TryGetValue(network, out ExtraNetworkData extra);
+            extraNetworkData.GetOrCreateValue(network).networkInertia = packet.extraData.networkInertia;
+            network.UpdateFromPacket(packet.baseData, isNew);
+        }
 
         public override bool ShouldLoad(EnumAppSide side)
         {
             return true;
         }
 
-        public override void Start(ICoreAPI api)
+        public static void updateNetwork(MechanicalNetwork network, MechanicalPowerMod power_mod, Dictionary<BlockPos, IMechanicalPowerNode> nodes, long tick)
         {
-            base.Start(api);
-
-            this.Api = api;
-
-            if (api.World is IClientWorldAccessor)
+            float stepSize = 1f / steps;
+            float totalTorque = 0f;
+            float totalResistance = 0f;
+            float totalInertia = 0f;
+            float speed = network.Speed;
+            for (int i = 0; i < steps; i++)
             {
-                (api as ICoreClientAPI).Event.RegisterRenderer(this, EnumRenderStage.Before, "mechanicasystemstick");
-
-                clientChannel =
-                    ((ICoreClientAPI)api).Network.RegisterChannel("mechanicasystems")
-                    .RegisterMessageType(typeof(DeleteSystem))
-                    .RegisterMessageType(typeof(ClientSystemDataRequest))
-                    .SetMessageHandler<DeleteSystem>(OnDeletePacket)
-                ;
-
-            }
-            else
-            {
-                api.World.RegisterGameTickListener(OnServerGameTick, 20);
-                serverChannel =
-                    ((ICoreServerAPI)api).Network.RegisterChannel("vsmechnetwork")
-                    .RegisterMessageType(typeof(DeleteSystem))
-                    .RegisterMessageType(typeof(ClientSystemDataRequest))
-                    .SetMessageHandler<ClientSystemDataRequest>(OnClientRequestPacket)
-                ;
-            }
-        }
-
-        public long getTickNumber()
-        {
-            return data.tickNumber;
-        }
-
-        public override void StartClientSide(ICoreClientAPI api)
-        {
-            base.StartClientSide(api);
-            this.capi = api;
-
-            api.Event.BlockTexturesLoaded += onLoaded;
-            api.Event.LeaveWorld += () =>
-            {
-                Renderer?.Dispose();
-            };
-        }
-
-        public override void StartServerSide(ICoreServerAPI api)
-        {
-            this.sapi = api;
-            base.StartServerSide(api);
-
-            api.Event.SaveGameLoaded += Event_SaveGameLoaded;
-            api.Event.GameWorldSave += Event_GameWorldSave;
-            api.Event.ChunkDirty += Event_ChunkDirty;
-        }
-
-        protected void OnServerGameTick(float dt)
-        {
-            data.tickNumber++;
-
-            List<MechanicalNetwork> clone = data.networksById.Values.ToList();
-            foreach (MechanicalNetwork network in clone)
-            {
-                if (network.fullyLoaded && network.nodes.Count > 0)
+                // 1. Ensure no speed discontinuities if whole network direction suddenly reverses (e.g. because a block was added or removed)
+                if (network.DirectionHasReversed)
                 {
-                    network.ServerTick(dt, data.tickNumber);
+                    speed = -speed;
+                    network.DirectionHasReversed = false;
+                    //TurnDir = TurnDir == EnumRotDirection.Clockwise ? EnumRotDirection.Counterclockwise : EnumRotDirection.Clockwise;
                 }
+
+                /* 2. Determine total available torque and total resistance of the network */
+                totalTorque = 0f;
+                totalResistance = 0f;
+                totalInertia = 0f;
+
+                float resistance;
+                float inertia;
+                foreach (IMechanicalPowerNode powerNode in nodes.Values)
+                {
+                    float r = powerNode.GearedRatio;
+                    totalTorque += r * powerNode.GetTorque(tick, speed * r, out resistance);
+                    totalResistance += r * resistance;
+
+                    if (powerNode is IMechanicalPowerNodeExtras nodeExtras)
+                    {
+                        nodeExtras.GetExtras(out inertia);
+                    }
+                    else
+                    {
+                        inertia = defaultInertia;
+                    }
+                    totalInertia += r * inertia;
+
+                }
+
+                /* 3. Unconsumed torque changes the network speed */
+                // Definition: Negative speed (produced by negative torque) signifies anti-clockwise rotation.  There can be negative torque depending on all the torque providers on the network and their senses.
+
+                // Positive free torque => acceleration in the positive direction
+                // Negative free torque => acceleration in the negative direction
+
+                var nextStep = totalTorque / totalInertia * stepSize;
+
+                // Resistance is a reactive force to speed.
+                // Therefore:
+                // - It's direction is opposite the speed direction
+                // - It can't be more in magnitude than the speed. (Resistance should not cause it to change direction)
+                var stepDueToResistance = totalResistance / totalInertia * stepSize;
+                nextStep += Math.Min(Math.Abs(speed), stepDueToResistance) * (speed > 0 ? -1f : 1f);
+
+                speed += nextStep;
+                if (Math.Abs(speed) < 0.00001f) speed = 0f;
             }
+            
+            network.Speed = speed;
+            network.TurnDir = speed >= 0 ? EnumRotDirection.Clockwise : EnumRotDirection.Counterclockwise;
+            network.NetworkTorque = totalTorque;
+            network.TotalAvailableTorque= totalTorque;
+            network.NetworkResistance = totalResistance;
+            power_mod.Api.ModLoader.GetModSystem<MechanicaModSystem>().extraNetworkData.GetOrCreateValue(network).networkInertia = totalInertia;
         }
 
 
-        protected void OnStatePacket<ISystemState>(ISystemState networkMessage)
+        public static void broadcastExtras(ICoreAPI api, MechPowerData data, MechNetworkPacket packet)
         {
-            bool isNew = !systems.systemsById.ContainsKey(networkMessage.);
-            MechanicalNetwork network = GetOrCreateNetwork(networkMessage.networkId);
-            network.UpdateFromPacket(networkMessage, isNew);
-        }
-
-        protected void OnDeletePacket(DeleteSystem networkMessage)
-        {
-            systems.systemsById.Remove(networkMessage.systemId);
-        }
-
-        protected void OnClientRequestPacket(IServerPlayer player, MechClientRequestPacket networkMessage)
-        {
-            if (systems.systemsById.TryGetValue(networkMessage.networkId, out ISystem sys))
+            var network = data.networksById[packet.networkId];
+            api.ModLoader.GetModSystem<MechanicaModSystem>().serverNwChannel.BroadcastPacket(new MechNetworkWithExtrasPacket
             {
-                sys.SendBlocksUpdateToClient(player);
-            }
-        }
-
-        public void broadcastNetwork(MechNetworkPacket packet)
-        {
-            serverNwChannel.BroadcastPacket(packet);
-        }
-
-        private void Event_GameWorldSave()
-        {
-            //sapi.WorldManager.SaveGame.StoreData("mechPowerData", SerializerUtil.Serialize(data));
-        }
-
-        private void Event_SaveGameLoaded()
-        {
-            this.data = new MechPowerData();
-
-            /*byte[] data = sapi.WorldManager.SaveGame.GetData("mechPowerData");
-            if (data != null)
-            {
-                this.data = SerializerUtil.Deserialize<MechPowerData>(data);
-            } else {
-                this.data = new MechPowerData();
-            }
-
-            foreach (var val in this.data.networksById)
-            {
-                val.Value.Init(this);
-            }*/
-        }
-
-        private void onLoaded()
-        {
-            Renderer = new MechNetworkRenderer(capi, this);
-        }
-
-        internal void OnNodeRemoved(IMechanicalPowerDevice device)
-        {
-            if (device.Network != null)
-            {
-                RebuildNetwork(device.Network, device);
-            }
+                baseData = packet,
+                extraData = api.ModLoader.GetModSystem<MechanicaModSystem>().extraNetworkData.GetOrCreateValue(network),
+            });
         }
 
         public void RebuildNetwork(MechanicalNetwork network, IMechanicalPowerDevice nowRemovedNode = null)
         {
             network.Valid = false;
 
-            if (Api.Side == EnumAppSide.Server) DeleteNetwork(network);
+            if (Api.Side == EnumAppSide.Server) manager.DeleteNetwork(network);
 
             if (network.nodes.Values.Count == 0)
             {
@@ -206,113 +211,127 @@ namespace Mechanica
             }
         }
 
-        public void RemoveDeviceForRender(IMechanicalPowerRenderable device)
-        {
-            Renderer?.RemoveDevice(device);
-        }
-
-        public void AddDeviceForRender(IMechanicalPowerRenderable device)
-        {
-            Renderer?.AddDevice(device);
-        }
-
         public override void Dispose()
         {
-            base.Dispose();
-            Renderer?.Dispose();
+            harmony?.UnpatchAll(Mod.Info.ModID);
         }
 
-        public MechanicalNetwork GetOrCreateNetwork(long networkId)
-        {
-            MechanicalNetwork mw;
+    }
+    
 
-            if (!data.networksById.TryGetValue(networkId, out mw))
+    [HarmonyPatch(typeof(MechanicalNetwork))]
+    class MechanicalNetworkPatches
+    {
+        [HarmonyPatch(nameof(MechanicalNetwork.updateNetwork))]
+        [HarmonyTranspiler]
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator il)
+        {
+            var methodInfo = AccessTools.Method(typeof(MechanicaModSystem), nameof(MechanicaModSystem.updateNetwork));
+
+            return new[]
             {
-                data.networksById[networkId] = mw = new MechanicalNetwork(this, networkId);
-            }
+                // Push 'this' for instance fields
+                new CodeInstruction(OpCodes.Ldarg_0), // this
 
-            testFullyLoaded(mw);
+                // Load instance fields
+                new CodeInstruction(OpCodes.Ldarg_0), // this for field access
+                new CodeInstruction(OpCodes.Ldfld, AccessTools.Field(typeof(MechanicalNetwork), "mechanicalPowerMod")),
 
-            return mw;
+                new CodeInstruction(OpCodes.Ldarg_0), // this for field access
+                new CodeInstruction(OpCodes.Ldfld, AccessTools.Field(typeof(MechanicalNetwork), "nodes")),
+
+                // Load tick (Ldarg_1, since this is the first parameter after `this`)
+                new CodeInstruction(OpCodes.Ldarg_1),
+
+
+                // Now call your method
+                new CodeInstruction(OpCodes.Call, methodInfo)
+            };
         }
+    }
 
-        public void testFullyLoaded(MechanicalNetwork mw)
+    [HarmonyPatch(typeof(BEBehaviorMPBase))]
+    class BEBehaviorMPBase_Patches
+    {
+        [HarmonyPatch(nameof(BEBehaviorMPBase.GetBlockInfo))]
+        [HarmonyPostfix]
+        static void displayNetworkInfo(BEBehaviorMPBase __instance, IPlayer forPlayer, StringBuilder sb)
         {
-            if (Api.Side != EnumAppSide.Server || mw.fullyLoaded) return;
+            var network = __instance.Network;
+            var speed = (network?.Speed).GetValueOrDefault();
+            var inertia = (__instance.Api.ModLoader.GetModSystem<MechanicaModSystem>().extraNetworkData.GetOrCreateValue(network).networkInertia);
+            var torque = (network?.NetworkTorque).GetValueOrDefault();
+            var resistance = (network?.NetworkResistance).GetValueOrDefault();
 
-            mw.fullyLoaded = mw.testFullyLoaded(Api);
-            allNetworksFullyLoaded &= mw.fullyLoaded;
+            sb.Append($"Torque: {Math.Round(torque, 3)} Nm\n");
+            sb.Append($"Resistance: {Math.Round(resistance, 3)} Nm\n");
+            sb.Append($"Speed: {Math.Round(speed * __instance.GearedRatio, 3)} rpm\n");
+            sb.Append($"Kinetic Energy: {Math.Round(Math.Pow(speed, 2) * inertia, 3)} J\n");
+            sb.Append($"Power: {Math.Round(torque * speed, 3)} W\n");
+            sb.Append($"Acceleration: {Math.Round((Math.Abs(torque) - resistance) / inertia * (torque >= 0 ? 1f : -1f), 3 )} rpm/s\n");
         }
+    }
+
+    [HarmonyPatch(typeof(MechanicalPowerMod))]
+    static class MechanicalPowerMod_Patches
+    {
+        static MethodInfo broadcastExtras = AccessTools.Method(typeof(MechanicaModSystem), "broadcastExtras");
+        static MethodInfo setupExtraNetworking = AccessTools.Method(typeof(MechanicaModSystem), "setupExtraNetworking");
+
+        static FieldInfo apiField = AccessTools.Field(typeof(MechanicalPowerMod), "Api");
+        static FieldInfo dataField = AccessTools.Field(typeof(MechanicalPowerMod), "data");
+        static FieldInfo clientNwField = AccessTools.Field(typeof(MechanicalPowerMod), "clientNwChannel");
+        static FieldInfo serverNwField = AccessTools.Field(typeof(MechanicalPowerMod), "serverNwChannel");
 
 
-        bool allNetworksFullyLoaded = true;
-        List<MechanicalNetwork> nowFullyLoaded = new List<MechanicalNetwork>();
 
-        public double RenderOrder => 0;
-        public int RenderRange => 9999;
+        //[HarmonyPatch(nameof(MechanicalPowerMod.Start))]
+        //[HarmonyTranspiler]
+        //static IEnumerable<CodeInstruction> Start(IEnumerable<CodeInstruction> instructions)
+        //{
+        //    var codes = new List<CodeInstruction>(instructions);
+        //
+        //    int lastRetIndex = codes.FindLastIndex(code => code.opcode == OpCodes.Ret);
+        //
+        //    if (lastRetIndex == -1)
+        //    {
+        //        throw new Exception("Could not find a ret instruction in Start");
+        //    }
+        //    // Load `this` for instance fields
+        //    codes.InsertRange(lastRetIndex, new[]
+        //    {
+        //        new CodeInstruction(OpCodes.Ldarg_0),              // this
+        //        new CodeInstruction(OpCodes.Ldfld, apiField),      // this.Api
+        //        new CodeInstruction(OpCodes.Ldarg_0),              // this
+        //        new CodeInstruction(OpCodes.Ldfld, clientNwField), // this.clientNwChannel
+        //        new CodeInstruction(OpCodes.Ldarg_0),              // this
+        //        new CodeInstruction(OpCodes.Ldfld, serverNwField), // this.serverNwChannel
+        //        new CodeInstruction(OpCodes.Call, setupExtraNetworking)
+        //    });
+        //
+        //    return codes;
+        //}
 
-        private void Event_ChunkDirty(Vec3i chunkCoord, IWorldChunk chunk, EnumChunkDirtyReason reason)
+        [HarmonyPatch(nameof(MechanicalPowerMod.broadcastNetwork))]
+        [HarmonyTranspiler]
+        static IEnumerable<CodeInstruction> broadcastNetwork(IEnumerable<CodeInstruction> instructions)
         {
-            if (allNetworksFullyLoaded || reason == EnumChunkDirtyReason.MarkedDirty) return;
-
-            allNetworksFullyLoaded = true;
-            nowFullyLoaded.Clear();
-
-            foreach (var network in data.networksById.Values)
+            return new[]
             {
-                if (network.fullyLoaded) continue;
-                allNetworksFullyLoaded = false;
+            // Load arguments for broadcastExtras
+            new CodeInstruction(OpCodes.Ldarg_0),              // this
+            new CodeInstruction(OpCodes.Ldfld, apiField),     // this.Api
 
-                if (network.inChunks.ContainsKey(chunkCoord))
-                {
-                    testFullyLoaded(network);
-                    if (network.fullyLoaded)
-                    {
-                        nowFullyLoaded.Add(network);
-                    }
-                }
-            }
+            new CodeInstruction(OpCodes.Ldarg_0),              // this
+            new CodeInstruction(OpCodes.Ldfld, dataField),     // this.data
 
-            for (int i = 0; i < nowFullyLoaded.Count; i++)
-            {
-                RebuildNetwork(nowFullyLoaded[i]);
-            }
+            new CodeInstruction(OpCodes.Ldarg_1),              // packet
+
+            new CodeInstruction(OpCodes.Call, broadcastExtras),
+
+            new CodeInstruction(OpCodes.Ret)
+            };
         }
-
-
-        public MechanicalNetwork CreateNetwork(IMechanicalPowerDevice powerProducerNode)
-        {
-            MechanicalNetwork nw = new MechanicalNetwork(this, data.nextNetworkId);
-            nw.fullyLoaded = true;
-
-            data.networksById[data.nextNetworkId] = nw;
-            data.nextNetworkId++;
-
-            return nw;
-        }
-
-        public void DeleteNetwork(MechanicalNetwork network)
-        {
-            data.networksById.Remove(network.networkId);
-            serverNwChannel.BroadcastPacket<NetworkRemovedPacket>(new NetworkRemovedPacket() { networkId = network.networkId });
-        }
-
-        public void SendNetworkBlocksUpdateRequestToServer(long networkId)
-        {
-            clientNwChannel.SendPacket<MechClientRequestPacket>(new MechClientRequestPacket() { networkId = networkId });
-        }
-
-        public void OnRenderFrame(float deltaTime, EnumRenderStage stage)
-        {
-            if (capi.IsGamePaused) return;
-
-            foreach (MechanicalNetwork network in data.networksById.Values)
-            {
-                network.ClientTick(deltaTime);
-            }
-        }
-
-
     }
 
 }

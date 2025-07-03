@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Vintagestory.API.Common;
 
 namespace Mechanica
 {
-    public class DeviceRegistry : ModSystem
+    public interface IMechanicalPowerNodeExtras
     {
+        void GetExtras(out float inertia);
     }
 }

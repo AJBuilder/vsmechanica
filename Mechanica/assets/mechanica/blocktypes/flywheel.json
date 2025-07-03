@@ -4,11 +4,7 @@
 	"entityClass": "Generic",
 	"entityBehaviors": [
 		{
-			"name": "MPInertial",
-			"properties": {
-				"inertia": 0.5,
-				"radius_of_gyration":  0.5
-			}
+			"name": "MPFlywheel"
 		}
 	],
 	"behaviors": [
