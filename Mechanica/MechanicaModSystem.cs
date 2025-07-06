@@ -216,43 +216,33 @@ namespace Mechanica
                 if (newnode == null) continue;
                 BlockFacing oldTurnDir = newnode.GetPropagationDirection();
 
-                if (newnode.OutFacingForNetworkDiscovery != null && (nowRemovedNode == null || newnode.Position != nowRemovedNode.Position))
-                {
-                    MechanicalNetwork newnetwork = newnode.CreateJoinAndDiscoverNetwork(newnode.OutFacingForNetworkDiscovery);
-                    bool reversed = newnode.GetPropagationDirection() == oldTurnDir.Opposite;
-                    newnetwork.Speed = reversed ? -network.Speed : network.Speed;
-                    newnetwork.AngleRad = network.AngleRad;
-                    newnetwork.TotalAvailableTorque = reversed ? -network.TotalAvailableTorque : network.TotalAvailableTorque;
-                    newnetwork.NetworkResistance = network.NetworkResistance;
-                    if (api.Side == EnumAppSide.Server) newnetwork.broadcastData();
-                }
-            }
-
-            // After we've rebuilt from power producing nodes, lets check if any more can be built.
-            foreach (var node in nnodes)
-            {
-                // If this node still doesn't have a network
-                if (node is IMechanicalPowerDevice ndevice && ndevice.Network == null)
-                {
-                    // Check if it used to be have power directed into it.
-                    var input = ndevice.GetPropagationDirectionInput();
-                    if (input != null)
+                if(nowRemovedNode == null || newnode.Position != nowRemovedNode.Position){
+                    var discoveryDir = newnode.OutFacingForNetworkDiscovery;
+                    if (discoveryDir == null)
                     {
-                        // Is there is a device from that direction, and if so, was it providing power to this device?
-                        // (We don't consider the device being removed as providing power, since it's about to be deleted.)
-                        IMechanicalPowerDevice potentialInput = api.World.BlockAccessor.GetBlockEntity(ndevice.Position.AddCopy(input))?.GetBehavior<BEBehaviorMPBase>() as IMechanicalPowerDevice;
-                        if (potentialInput == nowRemovedNode || !(potentialInput != null && ndevice.Position == potentialInput.Position.AddCopy(potentialInput.GetPropagationDirection())))
+                        // If this isn't a power producing node, check if it used to be have power directed into it.
+                        var inputFace = newnode.GetPropagationDirectionInput().Opposite;
+                        if (inputFace != null)
                         {
-                            // If there isn't a device that used to feed this one power, then it's an upstream edge that used to have power coming into it.
-                            BlockFacing oldTurnDir = ndevice.GetPropagationDirection();
-                            MechanicalNetwork newnetwork = ndevice.CreateJoinAndDiscoverNetwork(ndevice.GetPropagationDirection());
-                            bool reversed = ndevice.GetPropagationDirection() == oldTurnDir.Opposite;
-                            newnetwork.Speed = reversed ? -network.Speed : network.Speed;
-                            newnetwork.AngleRad = network.AngleRad;
-                            newnetwork.TotalAvailableTorque = reversed ? -network.TotalAvailableTorque : network.TotalAvailableTorque;
-                            newnetwork.NetworkResistance = network.NetworkResistance;
-                            if (api.Side == EnumAppSide.Server) newnetwork.broadcastData();
+                            // Is there is a device from that direction, and if so, was it providing power to this device?
+                            // (We don't consider the device being removed as providing power, since it's about to be deleted.)
+                            IMechanicalPowerDevice potentialInput = api.World.BlockAccessor.GetBlockEntity(newnode.Position.AddCopy(inputFace))?.GetBehavior<BEBehaviorMPBase>() as IMechanicalPowerDevice;
+                            if (potentialInput == nowRemovedNode || potentialInput == null)
+                            {
+                                discoveryDir = oldTurnDir;
+                            }
                         }
+                    }
+
+                    if (discoveryDir != null)
+                    {
+                        MechanicalNetwork newnetwork = newnode.CreateJoinAndDiscoverNetwork(discoveryDir);
+                        bool reversed = newnode.GetPropagationDirection() == oldTurnDir.Opposite;
+                        newnetwork.Speed = reversed ? -network.Speed : network.Speed;
+                        newnetwork.AngleRad = network.AngleRad;
+                        newnetwork.TotalAvailableTorque = reversed ? -network.TotalAvailableTorque : network.TotalAvailableTorque;
+                        newnetwork.NetworkResistance = network.NetworkResistance;
+                        if (api.Side == EnumAppSide.Server) newnetwork.broadcastData();
                     }
                 }
             }
