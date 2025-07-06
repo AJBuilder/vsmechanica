@@ -13,17 +13,15 @@ namespace Mechanica
 {
     public class BEBehaviorFlywheel : BEBehaviorMPBase, IMechanicalPowerNodeExtras
     {
-        string orientations;
+        public float inertia;
         public BEBehaviorFlywheel(BlockEntity blockentity) : base(blockentity)
         {
         }
 
         public override void Initialize(ICoreAPI api, JsonObject properties)
         {
-            base.Initialize(api, properties);
-
-            orientations = Block.Variant["rotation"];
-            switch (orientations)
+            inertia = Block.Attributes["inertia"].AsFloat();
+            switch (Block.Variant["rotation"])
             {
                 case "ns":
                     AxisSign = new int[] { 0, 0, -1 };
@@ -37,11 +35,12 @@ namespace Mechanica
                     AxisSign = new int[] { 0, 1, 0 };
                     break;
             }
+            base.Initialize(api, properties);
         }
 
         public void GetExtras(out float inertia)
         {
-            inertia = 5f;
+            inertia = this.inertia;
         }
 
         public override float GetResistance()

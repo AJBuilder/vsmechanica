@@ -16,6 +16,19 @@
 	"attributes": {
 		"handbook": {
 			"groupBy": [ "flywheel-*" ]
+		},
+		"inertiaByType": {
+			"flywheel-copper-*": 13.44,
+			"flywheel-tinbronze-*": 13.35,
+			"flywheel-bismuthbronze-*": 13.65,
+			"flywheel-blackbronze-*": 13.35,
+			"flywheel-lead-*": 18,
+			"flywheel-gold-*": 28.5,
+			"flywheel-silver-*": 15.75,
+			"flywheel-iron-*": 12,
+			"flywheel-meteoriciron-*": 12.15,
+			"flywheel-steel-*": 12.15
+
 		}
 	},
 	"creativeinventory": {
@@ -25,7 +38,7 @@
 	"variantgroups": [
 		{
 			"code": "metal",
-			"states": [ "copper", "tinbronze", "bismuthbronze", "blackbronze", "gold", "silver", "iron", "meteoriciron", "steel" ]
+			"states": [ "copper", "tinbronze", "bismuthbronze", "blackbronze", "lead", "gold", "silver", "iron", "meteoriciron", "steel" ]
 		},
 		{
 			"code": "rotation",
@@ -65,7 +78,7 @@
 	"drops": [
 		{
 			"type": "block",
-			"code": "flywheel-ud",
+			"code": "flywheel-{metal}-ud",
 			"quantity": { "avg": 1 }
 		}
 	],
@@ -76,7 +89,7 @@
 			"z": 0
 		},
 		"rotation": {
-			"x": -90,
+			"x": 0,
 			"y": 0,
 			"z": 0
 		},
@@ -88,7 +101,12 @@
 		"scale": 2.7
 	},
 	"guiTransform": {
-		"scale": 0.68
+		"rotation": {
+			"x": -28,
+			"y": -28,
+			"z": 42
+		},
+		"scale": 0.54
 	},
 	"tpHandTransform": {
 		"translation": {
