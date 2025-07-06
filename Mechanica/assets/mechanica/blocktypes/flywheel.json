@@ -10,7 +10,7 @@
 	"behaviors": [
 		{
 			"name": "Pillar",
-			"properties": { "invertedPlacement": true }
+			"properties": { "invertedPlacement": false }
 		}
 	],
 	"attributes": {
@@ -24,27 +24,32 @@
 	},
 	"variantgroups": [
 		{
+			"code": "metal",
+			"states": [ "copper", "tinbronze", "bismuthbronze", "blackbronze", "gold", "silver", "iron", "meteoriciron", "steel" ]
+		},
+		{
 			"code": "rotation",
 			"states": [ "ud", "ns", "we" ]
 		}
 	],
 	"shapeByType": {
 		"*-ns": {
-			"base": "game:block/wood/mechanics/axle",
-			"rotateY": 90
+			"base": "mechanica:block/wood/mechanics/flywheel",
+			"rotateX": 90
 		},
 		"*-ud": {
-			"base": "game:block/wood/mechanics/axle",
-			"rotateZ": 90
+			"base": "mechanica:block/wood/mechanics/flywheel"
 		},
 		"*-we": {
-			"base": "game:block/wood/mechanics/axle",
-			"rotateY": 0
+			"base": "mechanica:block/wood/mechanics/flywheel",
+			"rotateZ": 90
 		}
 	},
 	"blockmaterial": "Wood",
+	"heldTpIdleAnimation": "holdunderarm",
 	"materialDensity": 450,
 	"textures": {
+		"metal": { "base": "game:block/metal/ingot/{metal}" },
 		"wood": { "base": "game:block/wood/planks/generic" }
 	},
 	"sidesolid": {
@@ -83,30 +88,32 @@
 		"scale": 2.7
 	},
 	"guiTransform": {
-		"rotation": {
-			"x": -55,
-			"y": -10,
-			"z": -43
-		},
-		"scale": 1.88
+		"scale": 0.68
 	},
 	"tpHandTransform": {
 		"translation": {
-			"x": -1.5,
-			"y": -0.4,
-			"z": -0.9
+			"x": -1.1,
+			"y": -1.3,
+			"z": -1.23
 		},
 		"rotation": {
-			"x": 0,
+			"x": -84,
 			"y": 0,
-			"z": 90
+			"z": 4
 		},
-		"origin": {
-			"x": 0.5,
-			"y": 0.25,
-			"z": 0.5
+		"scale": 0.35
+	},
+	"fpHandTransform": {
+		"translation": {
+			"x": 0,
+			"y": -0.35,
+			"z": 1
 		},
-		"scale": 0.55
+		"rotation": {
+			"x": 83,
+			"y": -50,
+			"z": -82
+		}
 	},
 	"collisionSelectionBoxByType": {
 		"*-we": {

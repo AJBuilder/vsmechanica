@@ -9,8 +9,16 @@ using Vintagestory.GameContent.Mechanics;
 
 namespace Mechanica
 {
-    public class BlockFlywheel : BlockAxle
+    public class BlockFlywheel : BlockMPBase
     {
+        public bool IsOrientedTo(BlockFacing facing)
+        {
+            string dirs = LastCodePart();
+
+            return dirs[0] == facing.Code[0] || (dirs.Length > 1 && dirs[1] == facing.Code[0]);
+        }
+
+
         public override bool TryPlaceBlock(IWorldAccessor world, IPlayer byPlayer, ItemStack itemstack, BlockSelection blockSel, ref string failureCode)
         {
             if (!CanPlaceBlock(world, byPlayer, blockSel, ref failureCode))
@@ -28,11 +36,11 @@ namespace Mechanica
                     BlockFacing faceOpposite = face.Opposite;
                     if (block.HasMechPowerConnectorAt(world, pos, faceOpposite))
                     {
-                        AssetLocation loc = new AssetLocation(Code.Domain, FirstCodePart() + "-" + faceOpposite.Code[0] + face.Code[0]);
+                        AssetLocation loc = new AssetLocation(Code.Domain, CodeWithoutParts(1) + "-" + faceOpposite.Code[0] + face.Code[0]);
                         Block toPlaceBlock = world.GetBlock(loc);
                         if (toPlaceBlock == null)
                         {
-                            loc = new AssetLocation(Code.Domain, FirstCodePart() + "-" + face.Code[0] + faceOpposite.Code[0]);
+                            loc = new AssetLocation(Code.Domain, CodeWithoutParts(1) + "-" + face.Code[0] + faceOpposite.Code[0]);
                             toPlaceBlock = world.GetBlock(loc);
                         }
 
@@ -63,6 +71,15 @@ namespace Mechanica
                 return true;
             }
             return false;
+        }
+        public override bool HasMechPowerConnectorAt(IWorldAccessor world, BlockPos pos, BlockFacing face)
+        {
+            return IsOrientedTo(face);
+        }
+
+        public override void DidConnectAt(IWorldAccessor world, BlockPos pos, BlockFacing face)
+        {
+
         }
 
     }
