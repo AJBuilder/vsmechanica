@@ -30,6 +30,29 @@ namespace Mechanica
         public ExtraNetworkData extraData;
     }
 
+    public static class MechanicalPowerNodeExtensions
+    {
+        public static void GetExtras(this IMechanicalPowerNode node, out float inertia)
+        {
+            if(node is IMechanicalPowerNodeExtras enode)
+            {
+                enode.GetExtras(out inertia);
+            }
+            else
+            {
+                inertia = MechanicaModSystem.defaultInertia;
+            }
+        }
+    }
+    public static class MechanicalNetworkExtensions
+    {
+        public static void GetExtras(this MechanicalNetwork network, ICoreAPI api, out float inertia)
+        {
+            var extras = api.ModLoader.GetModSystem<MechanicaModSystem>().extraNetworkData.GetOrCreateValue(network);
+            inertia = extras.networkInertia;
+        }
+    }
+
     public class MechanicaModSystem : ModSystem
     {
 
@@ -39,8 +62,8 @@ namespace Mechanica
         MechanicalPowerMod manager;
         Harmony harmony;
 
-        static float defaultInertia = 0.02f;
-        static int steps = 3;
+        public static float defaultInertia = 0.02f;
+        static int steps = 10;
 
         public ConditionalWeakTable<MechanicalNetwork, ExtraNetworkData> extraNetworkData;
 
@@ -121,14 +144,7 @@ namespace Mechanica
                     totalTorque += r * powerNode.GetTorque(tick, speed * r, out resistance);
                     totalResistance += r * resistance;
 
-                    if (powerNode is IMechanicalPowerNodeExtras nodeExtras)
-                    {
-                        nodeExtras.GetExtras(out inertia);
-                    }
-                    else
-                    {
-                        inertia = defaultInertia;
-                    }
+                    powerNode.GetExtras(out inertia);
                     totalInertia += r * inertia;
 
                 }
@@ -149,7 +165,7 @@ namespace Mechanica
                 nextStep += Math.Min(Math.Abs(speed), stepDueToResistance) * (speed > 0 ? -1f : 1f);
 
                 speed += nextStep;
-                if (Math.Abs(speed) < 0.00001f) speed = 0f;
+                //if (Math.Abs(speed) < 0.00001f) speed = 0f;
             }
             
             network.Speed = speed;
@@ -171,11 +187,13 @@ namespace Mechanica
             });
         }
 
-        public void RebuildNetwork(MechanicalNetwork network, IMechanicalPowerDevice nowRemovedNode = null)
+
+        public static void rebuildNetworkIncludingOrphanedDevices(MechanicalPowerMod manager, MechanicalNetwork network, IMechanicalPowerDevice nowRemovedNode)
         {
+            var api = manager.Api;
             network.Valid = false;
 
-            if (Api.Side == EnumAppSide.Server) manager.DeleteNetwork(network);
+            if (api.Side == EnumAppSide.Server) manager.DeleteNetwork(network);
 
             if (network.nodes.Values.Count == 0)
             {
@@ -194,7 +212,7 @@ namespace Mechanica
             foreach (var nnode in nnodes)
             {
                 if (!(nnode is IMechanicalPowerDevice)) continue;
-                IMechanicalPowerDevice newnode = Api.World.BlockAccessor.GetBlockEntity((nnode as IMechanicalPowerDevice).Position)?.GetBehavior<BEBehaviorMPBase>() as IMechanicalPowerDevice;
+                IMechanicalPowerDevice newnode = api.World.BlockAccessor.GetBlockEntity((nnode as IMechanicalPowerDevice).Position)?.GetBehavior<BEBehaviorMPBase>() as IMechanicalPowerDevice;
                 if (newnode == null) continue;
                 BlockFacing oldTurnDir = newnode.GetPropagationDirection();
 
@@ -206,11 +224,71 @@ namespace Mechanica
                     newnetwork.AngleRad = network.AngleRad;
                     newnetwork.TotalAvailableTorque = reversed ? -network.TotalAvailableTorque : network.TotalAvailableTorque;
                     newnetwork.NetworkResistance = network.NetworkResistance;
-                    if (Api.Side == EnumAppSide.Server) newnetwork.broadcastData();
+                    if (api.Side == EnumAppSide.Server) newnetwork.broadcastData();
+                }
+            }
+
+            // After we've rebuilt from power producing nodes, lets check if any more can be built.
+            foreach (var node in nnodes)
+            {
+                // If this node still doesn't have a network
+                if (node is IMechanicalPowerDevice ndevice && ndevice.Network == null)
+                {
+                    // Check if it used to be have power directed into it.
+                    var input = ndevice.GetPropagationDirectionInput();
+                    if (input != null)
+                    {
+                        // Is there is a device from that direction, and if so, was it providing power to this device?
+                        // (We don't consider the device being removed as providing power, since it's about to be deleted.)
+                        IMechanicalPowerDevice potentialInput = api.World.BlockAccessor.GetBlockEntity(ndevice.Position.AddCopy(input))?.GetBehavior<BEBehaviorMPBase>() as IMechanicalPowerDevice;
+                        if (potentialInput == nowRemovedNode || !(potentialInput != null && ndevice.Position == potentialInput.Position.AddCopy(potentialInput.GetPropagationDirection())))
+                        {
+                            // If there isn't a device that used to feed this one power, then it's an upstream edge that used to have power coming into it.
+                            BlockFacing oldTurnDir = ndevice.GetPropagationDirection();
+                            MechanicalNetwork newnetwork = ndevice.CreateJoinAndDiscoverNetwork(ndevice.GetPropagationDirection());
+                            bool reversed = ndevice.GetPropagationDirection() == oldTurnDir.Opposite;
+                            newnetwork.Speed = reversed ? -network.Speed : network.Speed;
+                            newnetwork.AngleRad = network.AngleRad;
+                            newnetwork.TotalAvailableTorque = reversed ? -network.TotalAvailableTorque : network.TotalAvailableTorque;
+                            newnetwork.NetworkResistance = network.NetworkResistance;
+                            if (api.Side == EnumAppSide.Server) newnetwork.broadcastData();
+                        }
+                    }
                 }
             }
         }
 
+        public static void joinNetwork(BEBehaviorMPBase device, ref MechanicalNetwork deviceNetwork, MechanicalNetwork network)
+        {
+            var api = device.Api;
+
+            var speed1 = 0f;
+            if (deviceNetwork != null && deviceNetwork != network)
+            {
+                // Let's consider the joining of two networks as a perfectly inelastic collision.
+                // They both have starting momentum, but after colliding "stick together" and share the same momentum.
+                // finalSpeed = (inertia1*speed1 + inertia2*speed2) / (inertia1 + inertia2)
+                speed1 = deviceNetwork.Speed * device.GearedRatio;
+                device.LeaveNetwork();
+            }
+
+            if (deviceNetwork == null)
+            {
+                deviceNetwork = network;
+                network?.Join(device);
+            }
+
+            if (network == null) device.NetworkId = 0;
+            else
+            {
+                device.NetworkId = network.networkId;
+                device.GetExtras(out float inertia1);
+                network.GetExtras(api, out float inertia2);
+                network.Speed = (inertia1 * speed1 + inertia2 * network.Speed) / (inertia1 + inertia2);
+            }
+
+            device.Blockentity.MarkDirty();
+        }
         public override void Dispose()
         {
             harmony?.UnpatchAll(Mod.Info.ModID);
@@ -258,6 +336,7 @@ namespace Mechanica
         static void displayNetworkInfo(BEBehaviorMPBase __instance, IPlayer forPlayer, StringBuilder sb)
         {
             var network = __instance.Network;
+            if (network == null) return;
             var speed = (network?.Speed).GetValueOrDefault();
             var inertia = (__instance.Api.ModLoader.GetModSystem<MechanicaModSystem>().extraNetworkData.GetOrCreateValue(network).networkInertia);
             var torque = (network?.NetworkTorque).GetValueOrDefault();
@@ -270,6 +349,29 @@ namespace Mechanica
             sb.Append($"Power: {Math.Round(torque * speed, 3)} W\n");
             sb.Append($"Acceleration: {Math.Round((Math.Abs(torque) - resistance) / inertia * (torque >= 0 ? 1f : -1f), 3 )} rpm/s\n");
         }
+
+        static MethodInfo joinNetwork = AccessTools.Method(typeof(MechanicaModSystem), "joinNetwork");
+        static FieldInfo networkField = AccessTools.Field(typeof(BEBehaviorMPBase), "network");
+
+        [HarmonyPatch(nameof(BEBehaviorMPBase.JoinNetwork))]
+        [HarmonyTranspiler]
+        static IEnumerable<CodeInstruction> JoinNetwork(IEnumerable<CodeInstruction> instructions)
+        {
+            return new[]
+            {
+                // Load arguments for broadcastExtras
+                new CodeInstruction(OpCodes.Ldarg_0),              // this
+
+                new CodeInstruction(OpCodes.Ldarg_0),              // this
+                new CodeInstruction(OpCodes.Ldflda, networkField),  // this.network
+
+                new CodeInstruction(OpCodes.Ldarg_1),              // network
+
+                new CodeInstruction(OpCodes.Call, joinNetwork),
+
+                new CodeInstruction(OpCodes.Ret)
+            };
+        }
     }
 
     [HarmonyPatch(typeof(MechanicalPowerMod))]
@@ -277,6 +379,7 @@ namespace Mechanica
     {
         static MethodInfo broadcastExtras = AccessTools.Method(typeof(MechanicaModSystem), "broadcastExtras");
         static MethodInfo setupExtraNetworking = AccessTools.Method(typeof(MechanicaModSystem), "setupExtraNetworking");
+        static MethodInfo rebuildNetworkIncludingOrphanedDevices = AccessTools.Method(typeof(MechanicaModSystem), "rebuildNetworkIncludingOrphanedDevices");
 
         static FieldInfo apiField = AccessTools.Field(typeof(MechanicalPowerMod), "Api");
         static FieldInfo dataField = AccessTools.Field(typeof(MechanicalPowerMod), "data");
@@ -318,20 +421,38 @@ namespace Mechanica
         {
             return new[]
             {
-            // Load arguments for broadcastExtras
-            new CodeInstruction(OpCodes.Ldarg_0),              // this
-            new CodeInstruction(OpCodes.Ldfld, apiField),     // this.Api
+                // Load arguments for broadcastExtras
+                new CodeInstruction(OpCodes.Ldarg_0),              // this
+                new CodeInstruction(OpCodes.Ldfld, apiField),     // this.Api
 
-            new CodeInstruction(OpCodes.Ldarg_0),              // this
-            new CodeInstruction(OpCodes.Ldfld, dataField),     // this.data
+                new CodeInstruction(OpCodes.Ldarg_0),              // this
+                new CodeInstruction(OpCodes.Ldfld, dataField),     // this.data
 
-            new CodeInstruction(OpCodes.Ldarg_1),              // packet
+                new CodeInstruction(OpCodes.Ldarg_1),              // packet
 
-            new CodeInstruction(OpCodes.Call, broadcastExtras),
+                new CodeInstruction(OpCodes.Call, broadcastExtras),
 
-            new CodeInstruction(OpCodes.Ret)
+                new CodeInstruction(OpCodes.Ret)
             };
         }
+
+        [HarmonyPatch(nameof(MechanicalPowerMod.RebuildNetwork))]
+        [HarmonyTranspiler]
+        static IEnumerable<CodeInstruction> RebuildNetwork(IEnumerable<CodeInstruction> instructions)
+        {
+            return new[]
+            {
+                // Load arguments for broadcastExtras
+                new CodeInstruction(OpCodes.Ldarg_0),              // this
+                new CodeInstruction(OpCodes.Ldarg_1),              // network
+                new CodeInstruction(OpCodes.Ldarg_2),              // nowRemovedNode
+
+                new CodeInstruction(OpCodes.Call, rebuildNetworkIncludingOrphanedDevices),
+
+                new CodeInstruction(OpCodes.Ret)
+            };
+        }
+
     }
 
 }
