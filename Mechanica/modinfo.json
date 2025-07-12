@@ -3,9 +3,9 @@
     "modid": "mechanica",
     "name": "Mechanica",
     "authors": [
-        "Unknown"
+        "_Durus_"
     ],
-    "description": "To be added",
+    "description": "Adding a more detailed and feature-rich mechanical power system.",
     "version": "1.0.0",
     "dependencies": {
         "game": ""

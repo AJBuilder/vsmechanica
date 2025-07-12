@@ -1,12 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using Vintagestory.API.Client;
-using Vintagestory.API.Common;
+﻿using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
-using Vintagestory.API.MathTools;
 using Vintagestory.GameContent.Mechanics;
 
 namespace Mechanica
@@ -20,6 +13,7 @@ namespace Mechanica
 
         public override void Initialize(ICoreAPI api, JsonObject properties)
         {
+            base.Initialize(api, properties);
             inertia = Block.Attributes["inertia"].AsFloat();
             switch (Block.Variant["rotation"])
             {
@@ -35,7 +29,6 @@ namespace Mechanica
                     AxisSign = new int[] { 0, 1, 0 };
                     break;
             }
-            base.Initialize(api, properties);
         }
 
         public void GetExtras(out float inertia)

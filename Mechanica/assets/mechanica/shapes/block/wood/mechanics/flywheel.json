@@ -9,8 +9,8 @@
 	"textureSizes": {
 	},
 	"textures": {
-		"metal": "block/metal/ingot/iron",
-		"wood": "block/wood/planks/generic"
+		"metal": "game:block/metal/ingot/iron",
+		"wood": "game:block/wood/planks/generic"
 	},
 	"elements": [
 		{

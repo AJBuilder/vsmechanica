@@ -1,3 +1,28 @@
 {
-    "hello": "hello world!"
+  "block-flywheel-copper-ud": "Copper Flywheel",
+  "block-flywheel-tinbronze-ud": "Tin Bronze Flywheel",
+  "block-flywheel-bismuthbronze-ud": "Bismuth Bronze Flywheel",
+  "block-flywheel-blackbronze-ud": "Black Bronze Flywheel",
+  "block-flywheel-lead-ud": "Lead Flywheel",
+  "block-flywheel-gold-ud": "Gold Flywheel",
+  "block-flywheel-silver-ud": "Silver Flywheel",
+  "block-flywheel-iron-ud": "Iron Flywheel",
+  "block-flywheel-meteoriciron-ud": "Metoric Iron Flywheel",
+  "block-flywheel-steel-ud": "Steel Flywheel",
+
+
+
+  "item-flywheelsection-copper": "Copper Flywheel Section",
+  "item-flywheelsection-tinbronze": "Tin Bronze Flywheel Section",
+  "item-flywheelsection-bismuthbronze": "Bismuth Bronze Flywheel Section",
+  "item-flywheelsection-blackbronze": "Black Bronze Flywheel Section",
+  "item-flywheelsection-lead": "Lead Flywheel Section",
+  "item-flywheelsection-gold": "Gold Flywheel Section",
+  "item-flywheelsection-silver": "Silver Flywheel Section",
+  "item-flywheelsection-iron": "Iron Flywheel Section",
+  "item-flywheelsection-meteoriciron": "Metoric Iron Flywheel Section",
+  "item-flywheelsection-steel": "Steel Flywheel Section",
+
+  "mechanica:handbook-block-flywheel-*": "<font color=\"#99c9f9\"><i>\"Technically, everything is a flywheel.\"\n\t— David Knackel, Court Scholar</i></font><br>"
+
 }

@@ -7,6 +7,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="assets\NewFolder1\**" />
+    <EmbeddedResource Remove="assets\NewFolder1\**" />
+    <None Remove="assets\NewFolder1\**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Reference Include="0Harmony">
       <HintPath>..\..\..\..\AppData\Roaming\Vintagestory\Lib\0Harmony.dll</HintPath>
     </Reference>
