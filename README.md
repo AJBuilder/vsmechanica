@@ -23,6 +23,7 @@ In no particular order, and mainly depends on my whims of what to work on and fr
   - Adaptive stepping of the solver. (Stable, unchanging networks don't need as much computing as fast changing ones)
   - Weird bug causing networks to appear frozen when destroying part of them.
   - Weird bug that causes networks without nodes to stick around and not be deleted on client.
+  - Fixing collision for the flywheel.
 - Inspection of network power, energy, and speed.
   - Perhaps some kind of meter or item for survival?
 - Belt that can transmit power.
