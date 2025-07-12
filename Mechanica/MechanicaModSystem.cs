@@ -165,12 +165,12 @@ namespace Mechanica
                 float torque;
                 float resistance;
                 float inertia;
-                //bool hasPower = false;
+                //bool hasStartingNode = false;
                 foreach (IMechanicalPowerNode powerNode in nodes.Values)
                 {
                     float r = powerNode.GearedRatio;
                     torque = powerNode.GetTorque(tick, speed * r, out resistance);
-                    //if (torque != 0f) hasPower = true;
+                    //if (torque != 0f) hasStartingNode = true; TODO: Check for OutFacingForNetworkDiscovery
                     totalTorque += r * torque;
                     totalResistance += r * resistance;
 
