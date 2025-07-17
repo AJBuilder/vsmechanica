@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using Mechanica.BlockEntityBehavior;
 using ProtoBuf;
 using System;
 using System.Collections.Generic;
@@ -49,15 +50,15 @@ namespace Mechanica
     }
     public static class MechanicalNetworkExtensions
     {
-        public static void GetExtras(this MechanicalNetwork network, ICoreAPI api, out float inertia)
+        public static void GetExtras(this MechanicalNetwork network, out float inertia)
         {
-            var extras = api.ModLoader.GetModSystem<MechanicaModSystem>().extraNetworkData.GetOrCreateValue(network);
+            var extras = MechanicaModSystem.extraNetworkData.GetOrCreateValue(network);
             inertia = extras.networkInertia;
         }
 
-        public static void SetInertia(this MechanicalNetwork network, ICoreAPI api, float inertia)
+        public static void SetInertia(this MechanicalNetwork network, float inertia)
         {
-
+            MechanicaModSystem.extraNetworkData.GetOrCreateValue(network).networkInertia = inertia;
         }
     }
 
@@ -98,7 +99,7 @@ namespace Mechanica
         public static float tokNewtonsRatio= toNewtonMetersRatio / 1000; // Conversion ratio from 100% torque to Kilonewtons.
         public static float toRPMRatio = 50f; // Conversion ratio from 100% speed to RPM.
 
-        public ConditionalWeakTable<MechanicalNetwork, ExtraNetworkData> extraNetworkData;
+        public static ConditionalWeakTable<MechanicalNetwork, ExtraNetworkData> extraNetworkData;
 
 
         public override void Start(ICoreAPI api)
@@ -137,7 +138,11 @@ namespace Mechanica
         {
             MechanicalNetwork network = manager.GetOrCreateNetwork(packet.baseData.networkId);
             var isNew = !extraNetworkData.TryGetValue(network, out ExtraNetworkData extra);
-            extraNetworkData.GetOrCreateValue(network).networkInertia = packet.extraData.networkInertia;
+            if(extra == null)
+            {
+                extra = extraNetworkData.GetOrCreateValue(network);
+            }
+            extra.networkInertia = packet.extraData.networkInertia;
             network.UpdateFromPacket(packet.baseData, isNew);
         }
 

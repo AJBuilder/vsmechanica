@@ -113,7 +113,7 @@ namespace Mechanica.Patches
             network.NetworkTorque = totalTorque;
             network.TotalAvailableTorque = totalTorque;
             network.NetworkResistance = totalResistance;
-            power_mod.Api.ModLoader.GetModSystem<MechanicaModSystem>().extraNetworkData.GetOrCreateValue(network).networkInertia = totalInertia;
+            MechanicaModSystem.extraNetworkData.GetOrCreateValue(network).networkInertia = totalInertia;
         }
     }
 }

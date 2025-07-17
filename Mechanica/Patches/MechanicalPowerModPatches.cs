@@ -79,7 +79,7 @@ namespace Mechanica.Patches
             api.ModLoader.GetModSystem<MechanicaModSystem>().serverNwChannel.BroadcastPacket(new MechNetworkWithExtrasPacket
             {
                 baseData = packet,
-                extraData = api.ModLoader.GetModSystem<MechanicaModSystem>().extraNetworkData.GetOrCreateValue(network),
+                extraData = MechanicaModSystem.extraNetworkData.GetOrCreateValue(network),
             });
         }
 
@@ -134,10 +134,12 @@ namespace Mechanica.Patches
                 if (newnode == null) continue;
 
                 // Start discovery from this node.
-                if ((nowRemovedNode == null || newnode.Position != nowRemovedNode.Position) && !newnode.Network.Valid)
+                if ((nowRemovedNode == null || newnode.Position != nowRemovedNode.Position) && (newnode.Network == null || !newnode.Network.Valid))
                 {
-                    nnode.LeaveNetwork();
+                    //nnode.LeaveNetwork();
                     BlockFacing oldTurnDir = newnode.GetPropagationDirection();
+                    float oldGearRatio = newnode.GearedRatio;
+                    bool wasReversed = newnode.isRotationReversed();
                     var discoveryDir = newnode.OutFacingForNetworkDiscovery;
                     MechanicalNetwork newNetwork = null;
                     if (discoveryDir != null)
@@ -161,13 +163,16 @@ namespace Mechanica.Patches
 
                     if(newNetwork != null)
                     {
-                        bool reversed = newnode.GetPropagationDirection() == oldTurnDir.Opposite;
-                        newNetwork.Speed = reversed ? -network.Speed : network.Speed;
+                        //bool reversed = (newnode.GetPropagationDirection() == oldTurnDir.Opposite) ^ wasReversed;
+                        //bool reversed = (newnode.GetPropagationDirection() == oldTurnDir.Opposite) ^ wasReversed ^ newNetwork.DirectionHasReversed;
+                        bool reversed = newNetwork.DirectionHasReversed;// ^ wasReversed;
+                        newNetwork.DirectionHasReversed = false;
+                        newNetwork.Speed = (reversed ? -network.Speed : network.Speed) * oldGearRatio;
                         newNetwork.AngleRad = network.AngleRad;
                         newNetwork.TotalAvailableTorque = reversed ? -network.TotalAvailableTorque : network.TotalAvailableTorque;
                         newNetwork.NetworkResistance = network.NetworkResistance;
-                        network.GetExtras(api, out float inertia);
-                        newNetwork.SetInertia(api, inertia);
+                        network.GetExtras(out float inertia);
+                        newNetwork.SetInertia(inertia);
                         newNetworks.Add(newNetwork);
                     }
                 }

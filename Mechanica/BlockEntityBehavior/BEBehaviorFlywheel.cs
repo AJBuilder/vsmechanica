@@ -2,7 +2,7 @@
 using Vintagestory.API.Datastructures;
 using Vintagestory.GameContent.Mechanics;
 
-namespace Mechanica
+namespace Mechanica.BlockEntityBehavior
 {
     public class BEBehaviorFlywheel : BEBehaviorMPBase, IMechanicalPowerNodeExtras
     {
@@ -33,6 +33,10 @@ namespace Mechanica
 
         public void GetExtras(out float inertia)
         {
+            if (this.inertia == 0)
+            {
+                this.inertia = Block.Attributes["inertia"].AsFloat();
+            }
             inertia = this.inertia;
         }
 
