@@ -18,16 +18,16 @@
 			"groupBy": [ "flywheel-*" ]
 		},
 		"inertiaByType": {
-			"flywheel-copper-*": 13.44,
-			"flywheel-tinbronze-*": 13.35,
-			"flywheel-bismuthbronze-*": 13.65,
-			"flywheel-blackbronze-*": 13.35,
-			"flywheel-lead-*": 18,
-			"flywheel-gold-*": 28.5,
-			"flywheel-silver-*": 15.75,
-			"flywheel-iron-*": 12,
-			"flywheel-meteoriciron-*": 12.15,
-			"flywheel-steel-*": 12.15
+			"flywheel-copper-*": 27,
+			"flywheel-tinbronze-*": 26,
+			"flywheel-bismuthbronze-*": 27,
+			"flywheel-blackbronze-*": 27,
+			"flywheel-lead-*": 36,
+			"flywheel-gold-*": 57,
+			"flywheel-silver-*": 32,
+			"flywheel-iron-*": 24,
+			"flywheel-meteoriciron-*": 25,
+			"flywheel-steel-*": 25
 		}
 	},
 	"creativeinventory": {

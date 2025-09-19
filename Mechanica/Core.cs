@@ -167,13 +167,13 @@ namespace Mechanica
             {
                 try
                 {
-                    server_config = api.LoadModConfig<ServerConfig>("mechanica_core_config.json");
+                    server_config = api.LoadModConfig<ServerConfig>("mechanica_server_config.json");
                     if (server_config == null)
                     {
                         server_config = new ServerConfig();
                     }
                     //Save a copy of the mod config.
-                    api.StoreModConfig<ServerConfig>(server_config, "mechanica_core_config.json");
+                    api.StoreModConfig<ServerConfig>(server_config, "mechanica_server_config.json");
                 }
                 catch (Exception e)
                 {

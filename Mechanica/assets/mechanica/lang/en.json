@@ -10,6 +10,16 @@
   "block-flywheel-meteoriciron-ud": "Metoric Iron Flywheel",
   "block-flywheel-steel-ud": "Steel Flywheel",
 
+  "blockdesc-flywheel-copper-ud": "Inertia: 27",
+  "blockdesc-flywheel-tinbronze-ud": "Inertia: 26",
+  "blockdesc-flywheel-bismuthbronze-ud": "Inertia: 27",
+  "blockdesc-flywheel-blackbronze-ud": "Inertia: 27",
+  "blockdesc-flywheel-lead-ud": "Inertia: 36",
+  "blockdesc-flywheel-gold-ud": "Inertia: 57",
+  "blockdesc-flywheel-silver-ud": "Inertia: 32",
+  "blockdesc-flywheel-iron-ud": "Inertia: 24",
+  "blockdesc-flywheel-meteoriciron-ud": "Inertia: 25",
+  "blockdesc-flywheel-steel-ud": "Inertia: 25",
 
 
   "item-flywheelsection-copper": "Copper Flywheel Section",
@@ -23,6 +33,6 @@
   "item-flywheelsection-meteoriciron": "Metoric Iron Flywheel Section",
   "item-flywheelsection-steel": "Steel Flywheel Section",
 
-  "mechanica:handbook-block-flywheel-*": "<font color=\"#99c9f9\"><i>\"Technically, everything is a flywheel.\"\n\t— David Knackel, Court Scholar</i></font><br>"
+  "mechanica:block-handbooktext-mechanica:flywheel-*": "A device that stores kinetic energy for later use or to dampen erratic power fluctuations. Different materials have different mass/inertia.\n\n<font color=\"#99c9f9\"><i>\"Technically, everything is a flywheel.\"\n\t— David Knackel, Court Scholar</i></font><br>"
 
 }
