@@ -76,10 +76,10 @@ namespace Mechanica.Patches
         public static void broadcastNetwork(ICoreAPI api, MechPowerData data, MechNetworkPacket packet)
         {
             var network = data.networksById[packet.networkId];
-            api.ModLoader.GetModSystem<MechanicaModSystem>().serverNwChannel.BroadcastPacket(new MechNetworkWithExtrasPacket
+            api.ModLoader.GetModSystem<MechanicaCoreModSystem>().serverNwChannel.BroadcastPacket(new MechNetworkWithExtrasPacket
             {
                 baseData = packet,
-                extraData = MechanicaModSystem.extraNetworkData.GetOrCreateValue(network),
+                extraData = MechanicaCoreModSystem.extraNetworkData.GetOrCreateValue(network),
             });
         }
 

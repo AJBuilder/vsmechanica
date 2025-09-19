@@ -1,0 +1,92 @@
+{
+  "code": "mechanicalbelt",
+  "class": "ItemMPBelt",
+  "shape": { "base": "item/belt" },
+  "textures": {
+    "leather": { "base": "game:block/leather/plain" }
+  },
+  "attributes": {
+    "handbook": {
+      "groupBy": [ "flywheel-*" ]
+    }
+  },
+  "creativeinventory": {
+    "general": [ "*" ],
+    "items": [ "*" ],
+    "mechanics": [ "*" ]
+  },
+  "maxstacksize": 64,
+  "materialDensity": 700,
+  "guiTransform": {
+    "translation": {
+      "x": 5,
+      "y": 1,
+      "z": 27
+    },
+    "rotation": {
+      "x": 100,
+      "y": 128,
+      "z": 45
+    },
+    "origin": {
+      "x": 0.8,
+      "y": 0.4,
+      "z": 0.45
+    },
+    "scale": 2.32
+  },
+  "tpHandTransform": {
+    "translation": {
+      "x": -0.42,
+      "y": -0.97,
+      "z": -1
+    },
+    "rotation": {
+      "x": -90,
+      "y": 0,
+      "z": 0
+    },
+    "origin": {
+      "x": 0.3,
+      "y": 0.5,
+      "z": 0.5
+    },
+    "scale": 0.71
+  },
+  "fpHandTransform": {
+    "translation": {
+      "x": 0,
+      "y": -0.8,
+      "z": 0
+    },
+    "rotation": {
+      "x": 46,
+      "y": 3,
+      "z": -94
+    },
+    "origin": {
+      "x": 0.6,
+      "y": 0.12,
+      "z": 1
+    },
+    "scale": 2.32
+  },
+  "groundTransform": {
+    "translation": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "rotation": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "origin": {
+      "x": 0.5,
+      "y": 0.05,
+      "z": 0.5
+    },
+    "scale": 1
+  }
+}

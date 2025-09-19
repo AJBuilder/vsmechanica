@@ -39,12 +39,12 @@ namespace Mechanica.Patches
 
         public static void updateNetwork(MechanicalNetwork network, MechanicalPowerMod power_mod, Dictionary<BlockPos, IMechanicalPowerNode> nodes, long tick)
         {
-            float stepSize = 1f / MechanicaModSystem.steps;
+            float stepSize = 1f / MechanicaCoreModSystem.server_config.steps;
             float totalTorque = 0f;
             float totalResistance = 0f;
             float totalInertia = 0f;
             float speed = network.Speed;
-            for (int i = 0; i < MechanicaModSystem.steps; i++)
+            for (int i = 0; i < MechanicaCoreModSystem.server_config.steps; i++)
             {
                 // 1. Ensure no speed discontinuities if whole network direction suddenly reverses (e.g. because a block was added or removed)
                 if (network.DirectionHasReversed)
@@ -82,16 +82,17 @@ namespace Mechanica.Patches
                 // Positive free torque => acceleration in the positive direction
                 // Negative free torque => acceleration in the negative direction
 
-                var nextStep = totalTorque / totalInertia * stepSize;
+                var nextStep = totalTorque / totalInertia * stepSize * MechanicaCoreModSystem.server_config.magicPowerCoefficient;
+                speed += nextStep;
 
                 // Resistance is a reactive force to speed.
                 // Therefore:
-                // - It's direction is opposite the speed direction
+                // - It's direction is opposite the speed direction.
                 // - It can't be more in magnitude than the speed. (Resistance should not cause it to change direction)
                 var stepDueToResistance = totalResistance / totalInertia * stepSize;
-                nextStep += Math.Min(Math.Abs(speed), stepDueToResistance) * (speed > 0 ? -1f : 1f);
+                stepDueToResistance = Math.Min(Math.Abs(speed), stepDueToResistance) * (speed > 0 ? -1f : 1f);
+                speed += stepDueToResistance;
 
-                speed += nextStep;
                 //if (Math.Abs(speed) < 0.00001f)
                 //{
                 //    if(!hasPower)
@@ -113,7 +114,7 @@ namespace Mechanica.Patches
             network.NetworkTorque = totalTorque;
             network.TotalAvailableTorque = totalTorque;
             network.NetworkResistance = totalResistance;
-            MechanicaModSystem.extraNetworkData.GetOrCreateValue(network).networkInertia = totalInertia;
+            MechanicaCoreModSystem.extraNetworkData.GetOrCreateValue(network).networkInertia = totalInertia;
         }
     }
 }

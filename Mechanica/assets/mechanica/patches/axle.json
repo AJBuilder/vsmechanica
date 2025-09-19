@@ -1,0 +1,9 @@
+[
+  {
+    "file": "game:blocktypes/mechanics/axle",
+    "op": "replace",
+    "path": "/entityBehaviors/0",
+    "value": { "name": "MPAxleWithAttachments" },
+    "enabled":  false
+  }
+]

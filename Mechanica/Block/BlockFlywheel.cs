@@ -2,7 +2,7 @@
 using Vintagestory.API.MathTools;
 using Vintagestory.GameContent.Mechanics;
 
-namespace Mechanica
+namespace Mechanica.Block
 {
     public class BlockFlywheel : BlockMPBase
     {
@@ -10,7 +10,7 @@ namespace Mechanica
         {
             string dirs = LastCodePart();
 
-            return dirs[0] == facing.Code[0] || (dirs.Length > 1 && dirs[1] == facing.Code[0]);
+            return dirs[0] == facing.Code[0] || dirs.Length > 1 && dirs[1] == facing.Code[0];
         }
 
 
@@ -32,7 +32,7 @@ namespace Mechanica
                     if (block.HasMechPowerConnectorAt(world, pos, faceOpposite))
                     {
                         AssetLocation loc = new AssetLocation(Code.Domain, CodeWithoutParts(1) + "-" + faceOpposite.Code[0] + face.Code[0]);
-                        Block toPlaceBlock = world.GetBlock(loc);
+                        Vintagestory.API.Common.Block toPlaceBlock = world.GetBlock(loc);
                         if (toPlaceBlock == null)
                         {
                             loc = new AssetLocation(Code.Domain, CodeWithoutParts(1) + "-" + face.Code[0] + faceOpposite.Code[0]);

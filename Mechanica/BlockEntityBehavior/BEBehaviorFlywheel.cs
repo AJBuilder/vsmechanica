@@ -1,8 +1,9 @@
-﻿using Vintagestory.API.Common;
+﻿using Mechanica.Interfaces;
+using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.GameContent.Mechanics;
 
-namespace Mechanica.BlockEntityBehavior
+namespace Mechanica.Content
 {
     public class BEBehaviorFlywheel : BEBehaviorMPBase, IMechanicalPowerNodeExtras
     {

@@ -1,5 +1,8 @@
 ﻿using HarmonyLib;
-using Mechanica.BlockEntityBehavior;
+using Mechanica.Block;
+using Mechanica.Config;
+using Mechanica.Content;
+using Mechanica.Interfaces;
 using ProtoBuf;
 using System;
 using System.Collections.Generic;
@@ -44,7 +47,7 @@ namespace Mechanica
             }
             else
             {
-                inertia = MechanicaModSystem.defaultInertia;
+                inertia = MechanicaCoreModSystem.server_config.defaultInertia;
             }
         }
     }
@@ -52,17 +55,17 @@ namespace Mechanica
     {
         public static void GetExtras(this MechanicalNetwork network, out float inertia)
         {
-            var extras = MechanicaModSystem.extraNetworkData.GetOrCreateValue(network);
+            var extras = MechanicaCoreModSystem.extraNetworkData.GetOrCreateValue(network);
             inertia = extras.networkInertia;
         }
 
         public static void SetInertia(this MechanicalNetwork network, float inertia)
         {
-            MechanicaModSystem.extraNetworkData.GetOrCreateValue(network).networkInertia = inertia;
+            MechanicaCoreModSystem.extraNetworkData.GetOrCreateValue(network).networkInertia = inertia;
         }
     }
 
-    public class MechanicaModSystem : ModSystem
+    public class MechanicaCoreModSystem : ModSystem
     {
 
         ICoreAPI Api;
@@ -71,8 +74,7 @@ namespace Mechanica
         MechanicalPowerMod manager;
         Harmony harmony;
 
-        public static float defaultInertia = 0.02f;
-        public static int steps = 10;
+        public static ServerConfig server_config;
 
         // WIP: Below are the conversion ratios from the arbitrary 0-1 to real units.
         // These numbers were found by first timing and counting the revolutions of an axle to find toRPMRatio.
@@ -131,7 +133,10 @@ namespace Mechanica
             }
 
             api.RegisterBlockEntityBehaviorClass("MPFlywheel", typeof(BEBehaviorFlywheel));
+            api.RegisterBlockEntityBehaviorClass("MPAxleWithAttachments", typeof(BEBehaviorMPAxleWithAttachments));
             api.RegisterBlockClass("BlockFlywheel", typeof(BlockFlywheel));
+
+            TryToLoadConfig(api);
         }
 
         public void OnExtrasPacket(MechNetworkWithExtrasPacket packet)
@@ -156,11 +161,28 @@ namespace Mechanica
             harmony?.UnpatchAll(Mod.Info.ModID);
         }
 
+        private void TryToLoadConfig(ICoreAPI api)
+        {
+            if (api.Side == EnumAppSide.Server)
+            {
+                try
+                {
+                    server_config = api.LoadModConfig<ServerConfig>("mechanica_core_config.json");
+                    if (server_config == null)
+                    {
+                        server_config = new ServerConfig();
+                    }
+                    //Save a copy of the mod config.
+                    api.StoreModConfig<ServerConfig>(server_config, "mechanica_core_config.json");
+                }
+                catch (Exception e)
+                {
+                    //Couldn't load the mod config... Create a new one with default settings, but don't save it.
+                    Mod.Logger.Error("Could not load config! Loading default settings instead.");
+                    Mod.Logger.Error(e);
+                    server_config = new ServerConfig();
+                }
+            }
+        }
     }
-
-    
-
-    
-
-    
 }

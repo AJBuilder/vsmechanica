@@ -29,15 +29,15 @@ namespace Mechanica.Patches
             if (network != null)
             {
                 speed = (network?.Speed).GetValueOrDefault();
-                inertia = MechanicaModSystem.extraNetworkData.GetOrCreateValue(network).networkInertia;
+                inertia = MechanicaCoreModSystem.extraNetworkData.GetOrCreateValue(network).networkInertia;
                 torque = (network?.NetworkTorque).GetValueOrDefault();
                 resistance = (network?.NetworkResistance).GetValueOrDefault();
 
                 sb.AppendLine("——— Powertrain ———");
                 //sb.AppendLine($"Torque: {Math.Round(torque * MechanicaModSystem.tokNewtonsRatio, 3)} kNm");
                 //sb.AppendLine($"Resistance: {Math.Round(resistance * MechanicaModSystem.tokNewtonsRatio, 3)} kNm");
-                sb.AppendLine($"Power: {Math.Round(torque * speed * MechanicaModSystem.toKWattsRatio, 3)} kW");
-                sb.AppendLine($"Kinetic Energy: {Math.Round(Math.Pow(speed * MechanicaModSystem.toRadSecRatio, 2) * inertia / 2, 3)} J");
+                sb.AppendLine($"Power: {Math.Round(torque * speed * MechanicaCoreModSystem.toKWattsRatio, 3)} kW");
+                sb.AppendLine($"Kinetic Energy: {Math.Round(Math.Pow(speed * MechanicaCoreModSystem.toRadSecRatio, 2) * inertia / 2, 3)} J");
                 //sb.AppendLine($"Acceleration: {Math.Round((Math.Abs(torque) - resistance) / inertia * (torque >= 0 ? 1f : -1f), 3 )} rpm/s\n");
                 sb.AppendLine();
             }
@@ -46,9 +46,9 @@ namespace Mechanica.Patches
             __instance.GetExtras(out inertia);
             torque = __instance.GetTorque(0, speed, out resistance);
             sb.AppendLine("——— Device ———");
-            sb.AppendLine($"Speed: {Math.Round(speed * MechanicaModSystem.toRPMRatio, 3)} rpm");
-            sb.AppendLine($"Power: {Math.Round((torque - resistance) * speed * MechanicaModSystem.toKWattsRatio, 3)} kW");
-            sb.AppendLine($"Kinetic Energy: {Math.Round(Math.Pow(speed * MechanicaModSystem.toRadSecRatio, 2) * inertia / 2, 3)} J");
+            sb.AppendLine($"Speed: {Math.Round(speed * MechanicaCoreModSystem.toRPMRatio, 3)} rpm");
+            sb.AppendLine($"Power: {Math.Round((torque - resistance) * speed * MechanicaCoreModSystem.toKWattsRatio, 3)} kW");
+            sb.AppendLine($"Kinetic Energy: {Math.Round(Math.Pow(speed * MechanicaCoreModSystem.toRadSecRatio, 2) * inertia / 2, 3)} J");
             //sb.AppendLine($"Resistance: {Math.Round(resistance * MechanicaModSystem.tokNewtonsRatio, 3)} kNm");
 
         }

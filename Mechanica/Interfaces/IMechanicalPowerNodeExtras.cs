@@ -1,4 +1,4 @@
-﻿namespace Mechanica
+﻿namespace Mechanica.Interfaces
 {
     public interface IMechanicalPowerNodeExtras
     {
