@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection.Emit;
 using System.Text;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using Vintagestory.API.MathTools;
 using Vintagestory.GameContent.Mechanics;
 
@@ -19,7 +20,7 @@ namespace Mechanica.Patches
         {
             return new[]
             {
-                // Push 'this' for instance fields
+                // Push 'this'
                 new CodeInstruction(OpCodes.Ldarg_0), // this
 
                 // Load instance fields
@@ -116,5 +117,49 @@ namespace Mechanica.Patches
             network.NetworkResistance = totalResistance;
             MechanicaCoreModSystem.extraNetworkData.GetOrCreateValue(network).networkInertia = totalInertia;
         }
+
+
+        //[HarmonyPatch(nameof(MechanicalNetwork.Leave))]
+        //[HarmonyTranspiler]
+        //static IEnumerable<CodeInstruction> leaveTranspiler(IEnumerable<CodeInstruction> instructions, ILGenerator il)
+        //{
+        //    return new[]
+        //    {
+        //        // Push 'this'
+        //        new CodeInstruction(OpCodes.Ldarg_0), // this
+        //
+        //        // Load node (Ldarg_1, since this is the first parameter after `this`)
+        //        new CodeInstruction(OpCodes.Ldarg_1),
+        //        
+        //        // Load instance fields
+        //        new CodeInstruction(OpCodes.Ldarg_0), // this for field access
+        //        new CodeInstruction(OpCodes.Ldfld, AccessTools.Field(typeof(MechanicalNetwork), "mechanicalPowerMod")),
+        //
+        //        // Now call your method
+        //        new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(MechanicalNetworkPatches), nameof(MechanicalNetworkPatches.Leave)))
+        //    };
+        //}
+        //
+        //public static void Leave(MechanicalNetwork network, IMechanicalPowerNode node, MechanicalPowerMod power_mod)
+        //{
+        //    BlockPos position = node.GetPosition();
+        //    network.nodes.Remove(position);
+        //    Vec3i key = new Vec3i(position.X / 32, position.Y / 32, position.Z / 32);
+        //    network.inChunks.TryGetValue(key, out var value);
+        //    if (value <= 1)
+        //    {
+        //        network.inChunks.Remove(key);
+        //    }
+        //    else
+        //    {
+        //        network.inChunks[key] = value - 1;
+        //    }
+        //
+        //    if(network.nodes.Count == 0)
+        //    {
+        //        power_mod.DeleteNetwork(network);
+        //    }
+        //}
+        //}
     }
 }

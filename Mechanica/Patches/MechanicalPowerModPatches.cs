@@ -106,15 +106,8 @@ namespace Mechanica.Patches
 
             // It looks like rebuilding is different between client/server.
             // The client will see the removed block still and use it for discovery.
-            // How does this even work in the first place???
+            // I'm not sure this worked in the first place???
             if (api.Side == EnumAppSide.Client) return;
-
-            if (network.nodes.Values.Count == 0)
-            {
-                // This case shouldn't happen, but it does occasionally, should get debugged eventually, until then, it makes no sense to spam the log files with this
-                //if (Api.Side == EnumAppSide.Server) Api.Logger.Notification("Mech. Network with id " + network.networkId + " had zero nodes?");
-                return;
-            }
 
             var wasMoving = Math.Abs(network.Speed) > -0;
 
@@ -134,6 +127,7 @@ namespace Mechanica.Patches
                 if (newnode == null) continue;
 
                 // Start discovery from this node.
+                // But only if it isn't the nowRemovedNode and doesn't have a valid network.
                 if ((nowRemovedNode == null || newnode.Position != nowRemovedNode.Position) && (newnode.Network == null || !newnode.Network.Valid))
                 {
                     //nnode.LeaveNetwork();
@@ -150,12 +144,28 @@ namespace Mechanica.Patches
                     {
                         if (wasMoving)
                         {
+                            {
+                                if (newnode is BEBehaviorMPAngledGears angledGear)
+                                {
+                                    // For some reason GetMechPowerExits for the angled gear does not include it's input path unless newly placed.
+                                    // As far as I can see, this breaks the contract of the function.
+                                    angledGear.newlyPlaced = true;
+                                }
+                            }
+                            // For each face, discover if it has a connector.
                             foreach (var face in BlockFacing.ALLFACES)
                             {
                                 IMechanicalPowerBlock block = newnode.Block as IMechanicalPowerBlock;
                                 if (block.HasMechPowerConnectorAt(api.World, newnode.Position, face))
                                 {
+                                    // Will not create a new network if already apart of one.
                                     newNetwork = newnode.CreateJoinAndDiscoverNetwork(face);
+                                }
+                            }
+                            {
+                                if (newnode is BEBehaviorMPAngledGears angledGear)
+                                {
+                                    angledGear.newlyPlaced = false;
                                 }
                             }
                         }
@@ -173,16 +183,27 @@ namespace Mechanica.Patches
                         newNetwork.NetworkResistance = network.NetworkResistance;
                         network.GetExtras(out float inertia);
                         newNetwork.SetInertia(inertia);
-                        newNetworks.Add(newNetwork);
+                        if(!newNetworks.Any(n => n.networkId == newNetwork.networkId))
+                        {
+                            // We shouldn't have to check for this, yet for some reason duplicates
+                            // keep getting added to this list.
+                            newNetworks.Add(newNetwork);
+                        }
                     }
                 }
             }
 
             // We do this last just in case any networks merge or change?
             // This was necessary at one point when figuring out the above. Not sure about now.
-            foreach(var n in newNetworks)
+            foreach (var n in newNetworks)
             {
-                n.broadcastData();
+                if(n.nodes.Count > 0)
+                {
+                    n.broadcastData();
+                } else
+                {
+                    manager.DeleteNetwork(n);
+                }
             }
             manager.DeleteNetwork(network);
         }
