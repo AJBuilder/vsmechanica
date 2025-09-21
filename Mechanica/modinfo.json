@@ -6,7 +6,7 @@
         "_Durus_"
     ],
     "description": "Adding a more detailed and feature-rich mechanical power system.",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "dependencies": {
         "game": ""
     }
