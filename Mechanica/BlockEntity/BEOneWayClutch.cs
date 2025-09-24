@@ -14,8 +14,6 @@ namespace Mechanica.BlockEntity
 {
     public class BEOneWayClutch : BEClutch
     {
-        private long lastCheckTick = 0;
-        private const int CHECK_INTERVAL = 5; // Check every 5 ticks
         MechanicalPowerMod mechanicalPowerMod;
         float rightSpeed = 0;
         float leftSpeed = 0;
@@ -244,7 +242,7 @@ namespace Mechanica.BlockEntity
         private List<IMechanicalPowerNode> DiscoverNetworkNodes(BlockPos startPos)
         {
             var nodes = new List<IMechanicalPowerNode>();
-            var visited = new HashSet<BlockPos>();
+            var visited = new HashSet<BlockPos> { Pos.AddCopy(Facing) }; // Don't visit the transmission
             var toVisit = new Queue<BlockPos>();
 
             toVisit.Enqueue(startPos);
