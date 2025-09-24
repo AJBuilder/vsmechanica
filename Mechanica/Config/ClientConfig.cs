@@ -6,10 +6,8 @@ using System.Threading.Tasks;
 
 namespace Mechanica.Config
 {
-    public class ServerConfig
+    public class ClientConfig
     {
-        public float magicPowerCoefficient = 1f;
-        public float defaultInertia = 0.02f;
-        public int steps = 10;
+        public float defaultInertia = 0.02f; // Should be synced with the server's value, for now let's just add config.
     }
 }
