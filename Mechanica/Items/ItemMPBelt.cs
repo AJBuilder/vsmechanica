@@ -20,7 +20,7 @@ namespace Mechanica.Content
     
     public class ItemMPBelt : Item
     {
-        public IBeltAttachable GetBEAttachable(BlockEntity blockEntity)
+        public IBeltAttachable GetBEAttachable(Vintagestory.API.Common.BlockEntity blockEntity)
         {
             if (blockEntity is IBeltAttachable beAttachable)
             {

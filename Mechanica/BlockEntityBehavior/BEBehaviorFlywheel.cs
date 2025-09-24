@@ -8,7 +8,7 @@ namespace Mechanica.Content
     public class BEBehaviorFlywheel : BEBehaviorMPBase, IMechanicalPowerNodeExtras
     {
         public float inertia;
-        public BEBehaviorFlywheel(BlockEntity blockentity) : base(blockentity)
+        public BEBehaviorFlywheel(Vintagestory.API.Common.BlockEntity blockentity) : base(blockentity)
         {
         }
 

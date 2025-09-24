@@ -1,5 +1,6 @@
 ﻿using HarmonyLib;
 using Mechanica.Block;
+using Mechanica.BlockEntity;
 using Mechanica.Config;
 using Mechanica.Content;
 using Mechanica.Interfaces;
@@ -47,7 +48,13 @@ namespace Mechanica
             }
             else
             {
-                inertia = MechanicaCoreModSystem.server_config.defaultInertia;
+                if(MechanicaCoreModSystem.server_config != null)
+                {
+                    inertia = MechanicaCoreModSystem.server_config.defaultInertia;
+                } else
+                {
+                    inertia = MechanicaCoreModSystem.client_config.defaultInertia;
+                }
             }
         }
     }
@@ -75,6 +82,7 @@ namespace Mechanica
         Harmony harmony;
 
         public static ServerConfig server_config;
+        public static ClientConfig client_config;
 
         // WIP: Below are the conversion ratios from the arbitrary 0-1 to real units.
         // These numbers were found by first timing and counting the revolutions of an axle to find toRPMRatio.
@@ -135,6 +143,8 @@ namespace Mechanica
             api.RegisterBlockEntityBehaviorClass("MPFlywheel", typeof(BEBehaviorFlywheel));
             api.RegisterBlockEntityBehaviorClass("MPAxleWithAttachments", typeof(BEBehaviorMPAxleWithAttachments));
             api.RegisterBlockClass("BlockFlywheel", typeof(BlockFlywheel));
+            api.RegisterBlockClass("BlockOneWayClutch", typeof(BlockOneWayClutch));
+            api.RegisterBlockEntityClass("BEOneWayClutch", typeof(BEOneWayClutch));
 
             TryToLoadConfig(api);
         }
@@ -182,6 +192,26 @@ namespace Mechanica
                     Mod.Logger.Error(e);
                     server_config = new ServerConfig();
                 }
+            } else
+            {
+                try
+                {
+                    client_config = api.LoadModConfig<ClientConfig>("mechanica_client_config.json");
+                    if (client_config == null)
+                    {
+                        client_config = new ClientConfig();
+                    }
+                    //Save a copy of the mod config.
+                    api.StoreModConfig<ClientConfig>(client_config, "mechanica_client_config.json");
+                }
+                catch (Exception e)
+                {
+                    //Couldn't load the mod config... Create a new one with default settings, but don't save it.
+                    Mod.Logger.Error("Could not load config! Loading default settings instead.");
+                    Mod.Logger.Error(e);
+                    client_config = new ClientConfig();
+                }
+
             }
         }
     }

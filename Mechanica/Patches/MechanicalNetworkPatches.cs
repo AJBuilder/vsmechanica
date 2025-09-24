@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Xml.Linq;
 using Vintagestory.API.MathTools;
 using Vintagestory.GameContent.Mechanics;
+using Mechanica.Utilities;
 
 namespace Mechanica.Patches
 {
@@ -41,13 +42,14 @@ namespace Mechanica.Patches
         public static void updateNetwork(MechanicalNetwork network, MechanicalPowerMod power_mod, Dictionary<BlockPos, IMechanicalPowerNode> nodes, long tick)
         {
             float stepSize = 1f / MechanicaCoreModSystem.server_config.steps;
+            float speed = network.Speed;
             float totalTorque = 0f;
             float totalResistance = 0f;
             float totalInertia = 0f;
-            float speed = network.Speed;
+
             for (int i = 0; i < MechanicaCoreModSystem.server_config.steps; i++)
             {
-                // 1. Ensure no speed discontinuities if whole network direction suddenly reverses (e.g. because a block was added or removed)
+                // Ensure no speed discontinuities if whole network direction suddenly reverses (e.g. because a block was added or removed)
                 if (network.DirectionHasReversed)
                 {
                     speed = -speed;
@@ -55,44 +57,10 @@ namespace Mechanica.Patches
                     //TurnDir = TurnDir == EnumRotDirection.Clockwise ? EnumRotDirection.Counterclockwise : EnumRotDirection.Clockwise;
                 }
 
-                /* 2. Determine total available torque and total resistance of the network */
-                totalTorque = 0f;
-                totalResistance = 0f;
-                totalInertia = 0f;
-
-                float torque;
-                float resistance;
-                float inertia;
+                // Use the shared calculation function
                 //bool hasStartingNode = false;
-                foreach (IMechanicalPowerNode powerNode in nodes.Values)
-                {
-                    float r = powerNode.GearedRatio;
-                    torque = powerNode.GetTorque(tick, speed * r, out resistance);
-                    //if (torque != 0f) hasStartingNode = true; TODO: Check for OutFacingForNetworkDiscovery
-                    totalTorque += r * torque;
-                    totalResistance += r * resistance;
-
-                    powerNode.GetExtras(out inertia);
-                    totalInertia += r * inertia;
-
-                }
-
-                /* 3. Unconsumed torque changes the network speed */
-                // Definition: Negative speed (produced by negative torque) signifies anti-clockwise rotation.  There can be negative torque depending on all the torque providers on the network and their senses.
-
-                // Positive free torque => acceleration in the positive direction
-                // Negative free torque => acceleration in the negative direction
-
-                var nextStep = totalTorque / totalInertia * stepSize * MechanicaCoreModSystem.server_config.magicPowerCoefficient;
-                speed += nextStep;
-
-                // Resistance is a reactive force to speed.
-                // Therefore:
-                // - It's direction is opposite the speed direction.
-                // - It can't be more in magnitude than the speed. (Resistance should not cause it to change direction)
-                var stepDueToResistance = totalResistance / totalInertia * stepSize;
-                stepDueToResistance = Math.Min(Math.Abs(speed), stepDueToResistance) * (speed > 0 ? -1f : 1f);
-                speed += stepDueToResistance;
+                //if (torque != 0f) hasStartingNode = true; TODO: Check for OutFacingForNetworkDiscovery
+                (speed, totalTorque, totalResistance, totalInertia) = NetworkCalculationUtils.CalculateNetworkSpeed(nodes.Values, speed, tick, stepSize);
 
                 //if (Math.Abs(speed) < 0.00001f)
                 //{

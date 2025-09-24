@@ -49,7 +49,7 @@ namespace Mechanica.Content
 
         public float CoefficientOfFriction => 1f;
 
-        public BEBehaviorMPAxleWithAttachments(BlockEntity blockentity) : base(blockentity)
+        public BEBehaviorMPAxleWithAttachments(Vintagestory.API.Common.BlockEntity blockentity) : base(blockentity)
         {
             belt = null;
         }
