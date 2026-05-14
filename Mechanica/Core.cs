@@ -67,7 +67,7 @@ namespace Mechanica
 
         public static void SetInertia(this MechanicalNetwork network, float inertia)
         {
-            MechanicaCoreModSystem.extraNetworkData.GetOrCreateValue(network).networkInertia = inertia;
+            MechanicaCoreModSystem.extraNetworkData.GetOrCreateValue(network).networkInertia = Math.Max(inertia, 0);
         }
     }
 
@@ -110,6 +110,8 @@ namespace Mechanica
 
         public static ConditionalWeakTable<MechanicalNetwork, ExtraNetworkData> extraNetworkData;
 
+        public HashSet<MechanicalNetwork> clientNetworksToDelete;
+
 
         public override void Start(ICoreAPI api)
         {
@@ -130,6 +132,7 @@ namespace Mechanica
                     .RegisterMessageType(typeof(MechNetworkWithExtrasPacket))
                     .SetMessageHandler<MechNetworkWithExtrasPacket>(OnExtrasPacket)
                 ;
+                clientNetworksToDelete = new HashSet<MechanicalNetwork>();
             }
             else
             {

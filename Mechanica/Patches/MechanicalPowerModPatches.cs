@@ -6,10 +6,13 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Text;
 using System.Threading.Tasks;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
+using Vintagestory.Client.NoObf;
 using Vintagestory.GameContent.Mechanics;
+using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace Mechanica.Patches
 {
@@ -21,6 +24,7 @@ namespace Mechanica.Patches
 
         static FieldInfo apiField = AccessTools.Field(typeof(MechanicalPowerMod), "Api");
         static FieldInfo dataField = AccessTools.Field(typeof(MechanicalPowerMod), "data");
+        static FieldInfo capiField = AccessTools.Field(typeof(MechanicalPowerMod), "capi");
         static FieldInfo clientNwField = AccessTools.Field(typeof(MechanicalPowerMod), "clientNwChannel");
         static FieldInfo serverNwField = AccessTools.Field(typeof(MechanicalPowerMod), "serverNwChannel");
 
@@ -55,7 +59,7 @@ namespace Mechanica.Patches
 
         [HarmonyPatch(nameof(MechanicalPowerMod.broadcastNetwork))]
         [HarmonyTranspiler]
-        static IEnumerable<CodeInstruction> broadcastNetworTranspilerk(IEnumerable<CodeInstruction> instructions)
+        static IEnumerable<CodeInstruction> broadcastNetworTranspiler(IEnumerable<CodeInstruction> instructions)
         {
             return new[]
             {
@@ -102,12 +106,13 @@ namespace Mechanica.Patches
         public static void RebuildNetwork(MechanicalPowerMod manager, MechanicalNetwork network, IMechanicalPowerDevice nowRemovedNode)
         {
             var api = manager.Api;
-            network.Valid = false;
 
             // It looks like rebuilding is different between client/server.
             // The client will see the removed block still and use it for discovery.
             // I'm not sure this worked in the first place???
             if (api.Side == EnumAppSide.Client) return;
+
+            network.Valid = false;
 
             var wasMoving = Math.Abs(network.Speed) > -0;
 
@@ -208,6 +213,75 @@ namespace Mechanica.Patches
             manager.DeleteNetwork(network);
         }
 
+
+
+        [HarmonyPatch(typeof(MechanicalPowerMod), "OnNetworkRemovePacket")]
+        [HarmonyTranspiler]
+        static IEnumerable<CodeInstruction> OnNetworkRemovePacketTranspiler(IEnumerable<CodeInstruction> instructions)
+        {
+            return new[]
+            {
+                new CodeInstruction(OpCodes.Ldarg_0),              // this
+                new CodeInstruction(OpCodes.Ldarg_1),              // networkMessage
+        
+                new CodeInstruction(OpCodes.Ldarg_0),              // this
+                new CodeInstruction(OpCodes.Ldfld, dataField),     // this.data
+        
+                new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(MechanicalPowerModPatches), nameof(MechanicalPowerModPatches.OnNetworkRemovePacket))),
+        
+                new CodeInstruction(OpCodes.Ret)
+            };
+        }
+        
+        public static void OnNetworkRemovePacket(MechanicalPowerMod manager, NetworkRemovedPacket networkMessage, MechPowerData data)
+        {
+            if(data.networksById.TryGetValue(networkMessage.networkId, out var network))
+            {
+                manager.Api.ModLoader.GetModSystem<MechanicaCoreModSystem>().clientNetworksToDelete.Add(network);
+            }
+        }
+
+
+
+        [HarmonyPatch(nameof(MechanicalPowerMod.OnRenderFrame))]
+        [HarmonyTranspiler]
+        static IEnumerable<CodeInstruction> OnRenderFrameTranspiler(IEnumerable<CodeInstruction> instructions)
+        {
+            return new[]
+            {
+                new CodeInstruction(OpCodes.Ldarg_0),              // this
+                new CodeInstruction(OpCodes.Ldarg_1),              // deltatime
+        
+                new CodeInstruction(OpCodes.Ldarg_0),              // this
+                new CodeInstruction(OpCodes.Ldfld, dataField),     // this.data
+        
+                new CodeInstruction(OpCodes.Ldarg_0),              // this
+                new CodeInstruction(OpCodes.Ldfld, capiField),     // this.capi
+        
+                new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(MechanicalPowerModPatches), nameof(MechanicalPowerModPatches.OnRenderFrame))),
+
+                new CodeInstruction(OpCodes.Ret)
+            };
+        }
+        public static void OnRenderFrame(MechanicalPowerMod manager, float deltaTime, MechPowerData data, ClientCoreAPI capi)
+        {
+            if (capi.IsGamePaused) return;
+
+            var toDelete = capi.ModLoader.GetModSystem<MechanicaCoreModSystem>().clientNetworksToDelete;
+
+            foreach (MechanicalNetwork network in data.networksById.Values)
+            {
+                if (network.nodes.Count == 0 && toDelete.Contains(network))
+                {
+                    toDelete.Remove(network);
+                    data.networksById.Remove(network.networkId);
+                }
+                else
+                {
+                    network.ClientTick(deltaTime);
+                }
+            }
+        }
 
     }
 

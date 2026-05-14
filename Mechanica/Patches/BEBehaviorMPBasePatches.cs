@@ -75,34 +75,47 @@ namespace Mechanica.Patches
         {
             var api = device.Api;
 
-            var speed1 = 0f;
+            if (deviceNetwork == network) return; // No op if we would be joining the same network.
+
+            // Let's consider the joining of two networks as a perfectly inelastic collision.
+            // They both have starting momentum, but after colliding "stick together" and share the same momentum.
+            // finalSpeed = (inertia1*speed1 + inertia2*speed2) / (inertia1 + inertia2)
+
+            var deviceSpeed = 0f;
+            device.GetExtras(out float deviceInertia);
+
+            // Handle leaving of old network
             if (deviceNetwork != null)
             {
-                // Let's consider the joining of two networks as a perfectly inelastic collision.
-                // They both have starting momentum, but after colliding "stick together" and share the same momentum.
-                // finalSpeed = (inertia1*speed1 + inertia2*speed2) / (inertia1 + inertia2)
-                speed1 = deviceNetwork.Speed * device.GearedRatio * (device.isRotationReversed() ? 1f : -1f) ;
-                if (deviceNetwork != network)
-                {
-                    device.LeaveNetwork();
-                }
+                // Cache speed for later
+                deviceSpeed = deviceNetwork.Speed * device.GearedRatio * (device.isRotationReversed() ? 1f : -1f);
+
+                // Update old networks inertia
+                deviceNetwork.GetExtras(out var oldNetworkInertia);
+                deviceNetwork.SetInertia(oldNetworkInertia - deviceInertia);
+                device.LeaveNetwork();
             }
 
+            // Make the switch
             deviceNetwork = network;
-
             if (network == null) device.NetworkId = 0;
             else
             {
-                var speed2 = network.Speed;
-                network.Join(device);
+                // Handle joining of new network
+                var networkSpeed = network.Speed;
                 device.NetworkId = network.networkId;
-                device.GetExtras(out float inertia1);
-                network.GetExtras(out float inertia2);
-                var newSpeed = (inertia1 * speed1 + inertia2 * speed2) / (inertia1 + inertia2);
+
+                network.GetExtras(out float networkInertia);
+                var newSpeed = (deviceInertia * deviceSpeed + networkInertia * networkSpeed) / (deviceInertia + networkInertia);
                 if (!float.IsNaN(newSpeed))
                 {
                     network.Speed = newSpeed;
+                    // We also need to update the network inertias in case there
+                    // are multiple joins before the next network update.
+                    // i.e. when two networks are combined.
+                    network.SetInertia(networkInertia + deviceInertia);
                 }
+                network.Join(device);
             }
 
             device.Blockentity.MarkDirty();
@@ -180,6 +193,23 @@ namespace Mechanica.Patches
         [HarmonyTranspiler]
         static IEnumerable<CodeInstruction> CreateJoinAndDiscoverNetworkTranspiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
+            // Replaces:
+            // ....
+            //  MechanicalNetwork newNetwork = this.network;
+            //  if (newNetwork == null)
+            //  {
+            //      newNetwork = manager.CreateNetwork(this);
+            //      var codes = new List<CodeInstruction>(instructions);
+            // ....
+            // With:
+            // ....
+            //  MechanicalNetwork newNetwork = this.network;
+            //  if (newNetwork == null || !newNetwork.Valid)
+            //  {
+            //      newNetwork = manager.CreateNetwork(this);
+            //      var codes = new List<CodeInstruction>(instructions);
+            // ....
+
             var codes = new List<CodeInstruction>(instructions);
 
             // We'll need labels to jump to the modified blocks
